@@ -1,0 +1,9 @@
+lbx-memory-service
+Copyright 2026 lbx
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party dependencies retain their own licenses and copyright notices; see
+THIRD_PARTY_NOTICES.md, docs/limitations.md, and the lockfile for the exact
+versions. OpenClaw is a separate project (MIT licensed) and is not
+affiliated with this project.

@@ -1,0 +1,43 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Logs and OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Test/Harness artifacts
+.harness-tmp/
+
+# Git worktrees
+.worktrees/
+
+# Build/test artifacts
+dist/
+build/
+.coverage
+htmlcov/
+coverage.xml
+
+# Internal benchmark artifacts (business-specific scenarios/results)
+internal/
+docs/openclaw-memory-eval-*.json
+docs/openclaw-memory-eval-*.html
+docs/openclaw-memory-fix-comparison.html

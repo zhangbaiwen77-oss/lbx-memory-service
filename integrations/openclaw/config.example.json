@@ -1,0 +1,14 @@
+{
+  "service_url": "http://127.0.0.1:8737",
+  "runtime_token_env": "MEMORY_RUNTIME_TOKEN",
+  "user_id": "local-user",
+  "default_project_id": "local-project",
+  "application_id": "openclaw",
+  "agent_id": "openclaw-agent-a",
+  "model_id": "deepseek-v4.1-flash",
+  "mcp": {
+    "http": {"url": "http://127.0.0.1:8737/mcp"},
+    "stdio": {"command": "python", "args": ["-m", "memory_service.mcp.stdio"]}
+  },
+  "note": "Validated in a local OpenClaw pilot; re-test Hook and MCP transport behavior after OpenClaw upgrades."
+}

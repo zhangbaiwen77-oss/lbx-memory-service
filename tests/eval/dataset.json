@@ -1,0 +1,42 @@
+{
+  "entries": [
+    {"memory_type": "fact", "identity": {"entity": "公司", "attribute": "报销制度"}, "content": "公司报销制度由财务部统一发布，员工按流程提交"},
+    {"memory_type": "fact", "identity": {"entity": "公司", "attribute": "考勤制度"}, "content": "考勤以门禁记录和请假单为准，每月五日前确认"},
+    {"memory_type": "rule", "identity": {"rule_key": "sql_dialect"}, "content": "即席查询统一使用 Spark SQL 方言"},
+    {"memory_type": "rule", "identity": {"rule_key": "presto_limit"}, "content": "Presto 查询必须加分区过滤，避免全表扫描"},
+    {"memory_type": "resource", "identity": {"resource_type": "table", "resource_id": "dwd_order", "field": "amount"}, "content": "dwd_order.amount 表示订单实付金额，单位为元"},
+    {"memory_type": "fact", "identity": {"entity": "数据平台", "attribute": "负责人"}, "content": "数据平台由数仓组负责维护和发布"},
+    {"memory_type": "rule", "identity": {"rule_key": "output_format"}, "content": "分析结论先给结论，再给依据和 SQL"},
+    {"memory_type": "fact", "identity": {"entity": "项目", "attribute": "目标"}, "content": "记忆服务项目的目标是实现跨 Agent 连续记忆"},
+    {"memory_type": "resource", "identity": {"resource_type": "api", "resource_id": "memory_retrieve", "field": "top_k"}, "content": "记忆召回接口的 top_k 默认值为 8，最大 50"},
+    {"memory_type": "rule", "identity": {"rule_key": "sensitive_data"}, "content": "身份证号、银行卡号和手机号不得写入长期记忆"},
+    {"memory_type": "fact", "identity": {"entity": "公司", "attribute": "数据安全"}, "content": "敏感数据访问需要审批并保留审计记录"},
+    {"memory_type": "resource", "identity": {"resource_type": "task", "resource_id": "daily_etl", "field": "schedule"}, "content": "每日 ETL 任务在凌晨两点调度执行"}
+  ],
+  "queries": {
+    "exact": [
+      {"query": "报销制度", "expected": [0]},
+      {"query": "考勤记录", "expected": [1]},
+      {"query": "Spark SQL 方言", "expected": [2]},
+      {"query": "Presto 分区过滤", "expected": [3]},
+      {"query": "订单金额字段", "expected": [4]},
+      {"query": "数据平台负责人", "expected": [5]},
+      {"query": "输出格式 先给结论", "expected": [6]},
+      {"query": "项目目标 跨 Agent", "expected": [7]},
+      {"query": "top_k 默认值", "expected": [8]},
+      {"query": "每日 ETL 调度", "expected": [11]}
+    ],
+    "paraphrase": [
+      {"query": "出差费用怎么申请报销", "expected": [0]},
+      {"query": "上班签到和请假如何核实", "expected": [1]},
+      {"query": "即席分析该用哪种 SQL 语法", "expected": [2]},
+      {"query": "查询大表怎样避免扫全库", "expected": [3]},
+      {"query": "订单支付金额对应哪个表字段", "expected": [4]},
+      {"query": "数仓的日常维护归哪个小组", "expected": [5]},
+      {"query": "分析输出应当先呈现结论还是依据", "expected": [6]},
+      {"query": "一次召回最多取多少条记忆", "expected": [8]},
+      {"query": "为什么个人信息类内容不能长期留存", "expected": [9]},
+      {"query": "敏感操作前需要什么手续", "expected": [10]}
+    ]
+  }
+}

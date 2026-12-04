@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenClaw 记忆模块 · 实现原理与评测</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2024;--dim:#5c6670;--line:#e3e6ea;
+--ok:#1a7f4b;--okbg:#e6f4ec;--mid:#9a6b00;--midbg:#fdf3dc;--bad:#b3261e;--badbg:#fdecea;--accent:#2f5fd0;--accentbg:#e8eefc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif}
+.layout{display:flex;align-items:flex-start}
+.wrap{flex:1;min-width:0;max-width:1160px;margin:0 auto;padding:32px 26px 90px}
+.sidenav{position:sticky;top:0;align-self:flex-start;flex:0 0 214px;width:214px;height:100vh;overflow-y:auto;
+padding:26px 12px 48px 18px;border-right:1px solid var(--line);background:#fbfcfd;font-size:13px}
+.sidenav .navtitle{font-weight:700;font-size:11.5px;letter-spacing:.1em;color:#8a949c;margin:0 0 8px 8px}
+.sidenav a{display:block;padding:5px 8px;border-radius:6px;color:#3c454e;text-decoration:none;line-height:1.5}
+.sidenav a:hover{background:#eef1f5;color:var(--ink)}
+.sidenav .navgroup{margin:14px 0 3px;padding:0 8px;font-size:11px;color:#9aa4ac;letter-spacing:.05em;border-top:1px dashed var(--line);padding-top:9px}
+@media(max-width:1040px){.sidenav{display:none}}
+@media print{.sidenav{display:none}}
+h1{font-size:27px;margin:0 0 6px}h2{font-size:20px;margin:46px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--line);scroll-margin-top:14px}
+h3{font-size:16.5px;margin:22px 0 8px}h4{font-size:13.5px;margin:16px 0 8px;color:var(--dim);letter-spacing:.02em}
+p{margin:8px 0}.lead{font-size:15.5px}
+.meta{color:var(--dim);font-size:13.5px}.meta b{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card .k{font-size:12.5px;color:var(--dim);letter-spacing:.03em}.card .v{font-size:28px;font-weight:700;line-height:1.25}
+.card .s{font-size:12.5px;color:var(--dim)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;margin:10px 0}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#fafbfc;font-size:12.5px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+tr:last-child td{border-bottom:none}
+code{font:13px/1.5 ui-monospace,Consolas,"Microsoft YaHei",monospace;background:#f1f3f5;padding:1px 5px;border-radius:4px}
+pre{margin:10px 0;padding:14px 16px;background:#0f1720;color:#e7edf5;border-radius:10px;overflow-x:auto;font:12.5px/1.65 ui-monospace,Consolas,monospace}
+pre .c{color:#8aa0b6}pre .k{color:#7cc4ff}pre .s{color:#b8e0a8}
+.badge{display:inline-block;min-width:52px;text-align:center;padding:2px 8px;border-radius:20px;font-weight:700;font-size:13.5px}
+.badge.ok{background:var(--okbg);color:var(--ok)}.badge.mid{background:var(--midbg);color:var(--mid)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:#eef1f5;color:#465059;margin-right:6px}
+.tag.accent{background:var(--accentbg);color:var(--accent)}.tag.green{background:var(--okbg);color:var(--ok)}.tag.amber{background:var(--midbg);color:var(--mid)}
+.callout{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:14px 0}
+.callout.warn{border-left-color:#e0a800}.callout.bad{border-left-color:var(--bad)}.callout.ok{border-left-color:var(--ok)}
+.callout ul,.callout ol{margin:6px 0 0;padding-left:20px}.callout li{margin:5px 0}
+.flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:16px 0}
+.node{flex:1 1 170px;min-width:160px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.node b{display:block;font-size:14px;margin-bottom:3px}.node span{display:block;font-size:12.5px;color:var(--dim);line-height:1.5}
+.node.accent{border-color:#b9cbf5;background:#f6f9ff}.node.green{border-color:#bfe3cd;background:#f4fbf7}.node.amber{border-color:#f0dca8;background:#fffbf0}
+.arrow{align-self:center;color:#9aa4ac;font-size:20px;flex:0 0 auto}
+.lane{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0}
+.lane .step{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lane .num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.lane .step b{display:block;font-size:14px}.lane .step span{display:block;font-size:13px;color:var(--dim);line-height:1.55}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin:12px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.box h4{margin-top:0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.toc a{font-size:13px;text-decoration:none;color:var(--accent);background:var(--accentbg);border:1px solid #d5e0fb;padding:4px 10px;border-radius:20px}
+.small{font-size:12.5px;color:var(--dim)}
+.kv{margin-right:16px}
+</style></head>
+<body><div class="layout">
+<nav class="sidenav">
+  <div class="navtitle">目录</div>
+  <a href="#overview">概览</a>
+  <a href="#arch">一、总体架构</a>
+  <a href="#types">二、记忆类型</a>
+  <a href="#scopes">三、作用域</a>
+  <a href="#distill">四、记忆蒸馏</a>
+  <a href="#storage">五、存储</a>
+  <a href="#retrieval">六、检索</a>
+  <a href="#agent">七、Agent 调用</a>
+  <a href="#eval">八、评测结果</a>
+  <a href="#config">九、配置项</a>
+  <a href="#limits">十、边界与限制</a>
+  <div class="navgroup">附录</div>
+  <a href="#files">关键文件</a>
+</nav>
+<main class="wrap">
+
+<h1>OpenClaw 记忆模块 · 实现原理与评测</h1>
+<p class="meta">
+被测对象 <b>OpenClaw memory-bridge + memory-service（Phase 0）</b> ·
+代码基线 <b>07567df</b> + 本次根因修复 · 更新于 2026-12-03<br>
+范围：<b>采集 → 蒸馏 → 存储 → 检索</b>；评测使用真实桥接器分类规则、真实 memory-service 抽取代码与生产配置模型。
+</p>
+
+<div class="toc">
+  <a href="#arch">架构</a><a href="#types">7 类记忆</a><a href="#scopes">3 种作用域</a>
+  <a href="#distill">蒸馏流水线</a><a href="#storage">SQLite 表</a><a href="#retrieval">检索评分</a>
+  <a href="#agent">MCP / REST</a><a href="#eval">评测 0.65 → 0.96</a>
+</div>
+
+<div class="cards" id="overview">
+  <div class="card"><div class="k">记忆类型</div><div class="v">7</div><div class="s">preference / fact / rule / decision / progress / experience / resource</div></div>
+  <div class="card"><div class="k">作用域</div><div class="v">3</div><div class="s">user / project / org（org 仅手动导入）</div></div>
+  <div class="card"><div class="k">存储</div><div class="v" style="font-size:22px">SQLite + FTS5</div><div class="s">WAL · 版本化 · 审计 · 墓碑</div></div>
+  <div class="card"><div class="k">蒸馏评测</div><div class="v">0.65 → 0.96</div><div class="s">9 用例 × 34 项检查 × 3 次</div></div>
+  <div class="card"><div class="k">单元/集成测试</div><div class="v">134</div><div class="s">全部通过</div></div>
+</div>
+
+<h2 id="arch">一、总体架构</h2>
+<p class="lead">记忆模块是 OpenClaw 的一个<b>旁路服务</b>：它不接管对话，只在每轮对话前后读写长期记忆。服务本身是独立 Python 进程（FastAPI + SQLite），通过 REST 和 MCP 两种入口被 OpenClaw 调用。</p>
+
+<div class="flow">
+  <div class="node"><b>OpenClaw 会话</b><span>用户消息 / 助手回复<br>Gateway 主循环</span></div>
+  <div class="arrow">→</div>
+  <div class="node accent"><b>memory-bridge 插件</b><span>before_prompt_build 召回<br>message_received / message_sent 采集</span></div>
+  <div class="arrow">→</div>
+  <div class="node"><b>memory-service</b><span>REST /api/v1/*<br>MCP /mcp（streamable HTTP）</span></div>
+  <div class="arrow">→</div>
+  <div class="node green"><b>SQLite</b><span>memory_item / memory_version<br>event_queue / memory_fts</span></div>
+</div>
+
+<div class="two">
+  <div class="box">
+    <h4>读路径（回答前）</h4>
+    <div class="lane">
+      <div class="step"><div class="num">1</div><div><b>before_prompt_build</b><span>插件用当前用户消息作为 query，调用 <code>POST /api/v1/memories:retrieve</code>。</span></div></div>
+      <div class="step"><div class="num">2</div><div><b>ACL + 作用域过滤</b><span>只取当前 user 与 project 的 <code>active</code> 记忆；org 知识走单独的 knowledge 检索。</span></div></div>
+      <div class="step"><div class="num">3</div><div><b>FTS5 trigram 短路 + 评分</b><span>先缩小候选池，再按文本/来源/证据/时效打分，取 top-k 并受 token 预算限制。</span></div></div>
+      <div class="step"><div class="num">4</div><div><b>注入上下文</b><span>格式化为「## Long-term memory (memory-service)」证据块，通过 <code>prependContext</code> 拼进 prompt；失败则 fail-open（无记忆继续回答）。</span></div></div>
+    </div>
+  </div>
+  <div class="box">
+    <h4>写路径（回答后）</h4>
+    <div class="lane">
+      <div class="step"><div class="num">1</div><div><b>缓存一轮对话</b><span>message_received 缓存 user 文本；message_sent 拿到 assistant 文本，组成 <code>User: …\nAssistant: …</code>。</span></div></div>
+      <div class="step"><div class="num">2</div><div><b>classifyCapture 分类</b><span>命中「记住/以后/不对/改为/完成」等触发词 → explicit_remember / correction / phase_completed；否则 turn_evidence。</span></div></div>
+      <div class="step"><div class="num">3</div><div><b>propose 入队</b><span><code>POST /api/v1/memories:propose</code> 写 event_queue；重复 source_event_id 幂等。</span></div></div>
+      <div class="step"><div class="num">4</div><div><b>worker 蒸馏</b><span>后台线程拉取 pending 事件 → 调 LLM 抽取候选 → 过闸门 → 合并/版本化 → 写库并建 FTS 索引。</span></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="callout"><b>关键设计</b>：采集是<b>旁路、异步、fail-open</b> 的——记忆服务挂了或超时，OpenClaw 主回复不受影响；召回超时默认 2s，采集超时默认 5s，服务端 worker 独立重试。</div>
+
+<h2 id="types">二、记忆类型（7 种）</h2>
+<p>类型不是自由文本，而是决定 <b>identity key（去重/版本的主键）</b>、<b>作用域</b> 与 <b>生命周期</b> 的结构化标签。每类使用固定 identity 字段，缺字段会被拒绝。</p>
+<table>
+<thead><tr><th style="width:120px">类型</th><th>用途</th><th>identity 字段</th><th style="width:90px">规范作用域</th><th>示例</th></tr></thead>
+<tbody>
+<tr><td><b>preference</b></td><td>用户个人偏好、默认口径、表达习惯</td><td><code>preference_key</code></td><td><span class="tag">user</span></td><td>“销售额用万元口径，保留一位小数”</td></tr>
+<tr><td><b>fact</b></td><td>可复用的事实、实体属性</td><td><code>entity</code> + <code>attribute</code></td><td><span class="tag">user</span><span class="tag">project</span></td><td>“负责人 A 是门店 A 的店长”</td></tr>
+<tr><td><b>rule</b></td><td>业务规则、口径、筛选/排序规则</td><td><code>rule_key</code></td><td><span class="tag">project</span></td><td>“指标 A 统计剔除闭店门店”</td></tr>
+<tr><td><b>decision</b></td><td>已做出的决策与理由</td><td><code>decision_key</code></td><td><span class="tag">project</span></td><td>“对账口径采用含渠道 X”</td></tr>
+<tr><td><b>progress</b></td><td>任务/工作流进展</td><td><code>workstream</code></td><td><span class="tag">project</span></td><td>“10 月对账仍未通过，原因待查”</td></tr>
+<tr><td><b>experience</b></td><td>问题-原因-解法、工具/技能踩坑等可复用经验</td><td><code>problem_signature</code> + <code>environment</code> + <code>version</code> + <code>solution_signature</code></td><td><span class="tag">project</span></td><td>“对账先核对渠道 X，再对总账”</td></tr>
+<tr><td><b>resource</b></td><td>数据表、字段、系统资源</td><td><code>resource_type</code> + <code>resource_id</code> + <code>field</code></td><td><span class="tag">project</span></td><td>“常用表 table_a”</td></tr>
+</tbody></table>
+<p class="small">硬约束：<code>preference</code> 只能 user；<code>decision/progress/experience</code> 只能 project；<code>org</code> 不参与自动抽取，只能由维护者手动导入并发布。模型给出非法组合时，服务端会按类型做作用域归一化（如 rule/user → project/rule）。</p>
+
+<h2 id="scopes">三、作用域（3 种）</h2>
+<table>
+<thead><tr><th style="width:110px">作用域</th><th>key</th><th>写入方式</th><th>可见范围</th><th>典型内容</th></tr></thead>
+<tbody>
+<tr><td><b>user</b></td><td><code>user_id</code></td><td>自动抽取</td><td>同一用户的任意 agent / 会话</td><td>个人偏好、用户事实</td></tr>
+<tr><td><b>project</b></td><td><code>project_id</code></td><td>自动抽取</td><td>同一 project 的 agent；需 project 读写 ACL</td><td>业务规则、决策、进展、经验、资源</td></tr>
+<tr><td><b>org</b></td><td><code>org_domain</code></td><td><b>仅维护者手动导入</b></td><td>组织内经授权的读者；必须 published</td><td>组织知识、公共口径、共享资源</td></tr>
+</tbody></table>
+<div class="two">
+  <div class="box"><h4>租户与 ACL</h4><p class="small">所有表都带 <code>tenant_id</code>；<code>memory_acl</code> 控制 project 的 read/write/admin 与 org 的 read。检索前先做 ACL 过滤，再做文本匹配，避免“先搜到再鉴权”。</p></div>
+  <div class="box"><h4>检索范围</h4><p class="small"><code>memories:retrieve</code> 只接受 <code>user/project</code>；org 知识必须走 <code>knowledge:search</code>，两者不混。作用域隔离保证“区域 A的取数规则”不会串到“陕西战区”。</p></div>
+</div>
+
+<h2 id="distill">四、记忆蒸馏</h2>
+<p class="lead">蒸馏是“事件驱动”的：先由桥接器判断这一轮值不值得记，再把事件放进队列；后台 worker 调用抽取模型，把对话变成结构化候选，过一系列确定性闸门后落库。</p>
+
+<h3>4.1 哪些事件会被蒸馏</h3>
+<table>
+<thead><tr><th style="width:170px">event_type</th><th>触发条件</th><th>是否蒸馏</th></tr></thead>
+<tbody>
+<tr><td><code>explicit_remember</code></td><td>用户说“记住 / 记下 / 以后 / 请记得 / remember / from now on / keep in mind”</td><td><span class="badge ok">是</span></td></tr>
+<tr><td><code>correction</code></td><td>用户说“不对 / 不是这样 / 纠正 / 更正 / 改为 / 应该是 / 实际上 / correction”</td><td><span class="badge ok">是</span></td></tr>
+<tr><td><code>phase_completed</code></td><td>助手回复“已完成 / 完成了 / 已实现 / done / completed / implemented”，且已映射 project</td><td><span class="badge ok">是</span></td></tr>
+<tr><td><code>decision</code></td><td>agent 主动调用 <code>memory_propose</code> 并指定 decision</td><td><span class="badge ok">是</span></td></tr>
+<tr><td><code>tool_verified</code></td><td>agent 主动提交经过验证的工具结果</td><td><span class="badge ok">是</span></td></tr>
+<tr><td><code>turn_evidence</code></td><td>普通轮次；默认只留档</td><td><span class="badge mid">开关控制</span></td></tr>
+<tr><td><code>session_checkpoint</code></td><td>任务检查点（<code>/checkpoints</code>）</td><td><span class="badge bad">否</span></td></tr>
+</tbody></table>
+<div class="callout warn"><b>采集门控是最大的覆盖率瓶颈</b>：默认 <code>captureMode: "auto"</code> 下，只有命中触发词的轮次会进入蒸馏；普通陈述（“销售额用万元口径”“指标 A要剔除闭店门店”）只写 <code>turn_evidence</code>。本次新增 <code>MEMORY_DISTILL_TURN_EVIDENCE=true</code> 后，普通轮次也会入队，评测覆盖率从 2/31 提到 31/31。</div>
+
+<h3>4.2 蒸馏流水线</h3>
+<div class="lane">
+  <div class="step"><div class="num">1</div><div><b>propose 入队</b><span>REST/MCP 收到事件，写入 <code>event_queue</code>（status=pending）；<code>source_event_id</code> 唯一，重复提交幂等。敏感 payload 在预检阶段直接 rejected，不发给外部模型。</span></div></div>
+  <div class="step"><div class="num">2</div><div><b>worker 认领</b><span>单线程 worker 每 1s 轮询，用 lease 防止并发重复处理；失败按指数退避重试，最多 3 次。</span></div></div>
+  <div class="step"><div class="num">3</div><div><b>LLM 抽取</b><span>系统提示词要求只输出 JSON：<code>{"candidates":[…]}</code>，单事件最多取 10 条。每条含类型、作用域、identity、content、confidence、evidence_status、逐字 evidence_quote、敏感级别。</span></div></div>
+  <div class="step"><div class="num">4</div><div><b>注入 KNOWN_KEYS</b><span>抽取前把当前 user/project 的已有 identity（类型、key、内容摘要）放进 prompt，要求同一规则在修改/撤销时复用原 key，解决跨会话去重与取代。</span></div></div>
+  <div class="step"><div class="num">5</div><div><b>确定性闸门</b><span>类型→作用域归一化 → 硬规则 → 敏感级别/密钥扫描 → evidence_quote 逐字匹配 → experience 证据校验 → 墓碑 → policy → identity 完整性。</span></div></div>
+  <div class="step"><div class="num">6</div><div><b>合并 / 版本化</b><span>按 <code>(tenant, scope, type, identity_hash)</code> 找 live 条目；相同内容追加证据，否则按来源等级与时间决定新版本/冲突/拒绝。</span></div></div>
+  <div class="step"><div class="num">7</div><div><b>落库 + 索引</b><span>写 <code>memory_item</code> / <code>memory_version</code>；active 条目写入 FTS5 trigram 索引；同时写审计事件。</span></div></div>
+</div>
+
+<h3>4.3 合并规则（同一 identity）</h3>
+<table>
+<thead><tr><th style="width:260px">情况</th><th>动作</th></tr></thead>
+<tbody>
+<tr><td>没有 live 条目</td><td>新建 item + v1；置信度与支持阈值达标 → active，否则 candidate</td></tr>
+<tr><td>内容完全相同</td><td><code>APPEND_EVIDENCE</code>：support_count +1，不新增版本；候选达到支持阈值后激活</td></tr>
+<tr><td>来源等级更高，或同等级但 effective_from 更新</td><td><code>NEW_VERSION</code>：旧版本 superseded，新版本 current；旧内容不再召回</td></tr>
+<tr><td>来源等级更低，或时间更旧</td><td><code>REJECT_LOW_RANK</code>：拒绝，防止旧值覆盖新值</td></tr>
+<tr><td>同等级、同时间但内容不同</td><td><code>CONFLICT</code>：item 置 conflicted，双方都不召回，等人工裁决</td></tr>
+<tr><td>显式撤销 / 否定式更新</td><td>复用原 key → 新版本覆盖旧值；旧值从 FTS 移除，不再召回</td></tr>
+</tbody></table>
+
+<h3>4.4 抽取提示词的硬规则</h3>
+<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:12px 0">
+  <div class="box"><h4>写入选择性</h4><p class="small">只提取影响后续判断的长期信息；一次性任务、长 SQL、文件明细、临时草稿不提取。不提取凭据、Token、密码、身份证号、银行卡号、手机号。</p></div>
+  <div class="box"><h4>类型→作用域</h4><p class="small">preference/fact 可 user；rule/decision/progress/experience/resource 只能 project；禁止 rule+user / preference+project。服务端仍会做归一化兜底。</p></div>
+  <div class="box"><h4>证据逐字</h4><p class="small"><code>evidence_quote</code> 必须逐字来自输入文本；不匹配直接拒绝。计划/推测用 planned/proposed/unverified，不能写成 verified。</p></div>
+  <div class="box"><h4>稳定 key</h4><p class="small">key 用“主体_主题”的短标识，不含否定词；修改/撤销时复用 KNOWN_KEYS 中的原 key。第三方要求必须保留姓名/主体，如“为负责人 A…”。</p></div>
+</div>
+
+<div class="callout"><b>本次修复的两个开关</b>：<code>MEMORY_DISTILL_TURN_EVIDENCE</code> 把 <code>turn_evidence</code> 纳入蒸馏；<code>MEMORY_CONVERSATIONAL_EXPERIENCE_ACTIVE</code> 让对话中总结出的 experience 直接 active（默认以 candidate 落库，等待人工确认）。<code>MEMORY_KNOWN_KEYS_LIMIT</code> 控制每次抽取展示多少条已有 identity。</div>
+
+<h2 id="storage">五、存储</h2>
+<p class="lead">权威主库是单文件 SQLite，默认路径为 memory-service 工作目录下的 <code>data/memory.db</code>（可通过 <code>MEMORY_DB_PATH</code> 覆盖）。</p>
+<pre><span class="k">data/memory.db</span>
+<span class="c"># WAL 模式：同目录下还有 memory.db-wal / memory.db-shm</span></pre>
+<p class="small">连接参数：<code>journal_mode=WAL</code>、<code>foreign_keys=ON</code>、<code>busy_timeout=5000</code>、<code>synchronous=NORMAL</code>。写事务用 <code>BEGIN IMMEDIATE</code> 串行化，读走独立连接。</p>
+
+<h3>5.1 表结构</h3>
+<table>
+<thead><tr><th style="width:190px">表</th><th>作用</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td><code>memory_item</code></td><td>一条记忆的身份与状态（每个 identity 一行）</td><td><code>memory_id</code>, scope, memory_type, <code>identity_key</code>/<code>identity_hash</code>, status, current_version, generation_mode</td></tr>
+<tr><td><code>memory_version</code></td><td>内容版本、证据、置信度、敏感级别</td><td>content, normalized_content, confidence, support_count, source_rank, evidence_refs, evidence_status, prompt_version, supersedes_version</td></tr>
+<tr><td><code>event_queue</code></td><td>原始事件、处理状态与重试</td><td>event_type, payload, status, attempts, next_retry_at, expires_at</td></tr>
+<tr><td><code>memory_audit</code></td><td>创建/更新/冲突/拒绝/候选的审计轨迹</td><td>event_type, reason, details, created_at</td></tr>
+<tr><td><code>memory_tombstone</code></td><td>删除墓碑，阻止自动重复抽取</td><td>identity_hash, content_digest, deleted_at</td></tr>
+<tr><td><code>memory_acl</code></td><td>project / org 的读写权限</td><td>subject, resource, permission</td></tr>
+<tr><td><code>memory_usage</code></td><td>每次召回的命中记录</td><td>request_id, memory_id, retrieval_score, agent/model</td></tr>
+<tr><td><code>session_checkpoint</code></td><td>短期任务检查点（默认 24h TTL）</td><td>task_id, goal, completed_steps, todo_blockers, key_state</td></tr>
+<tr><td><code>policy_version</code></td><td>按 scope/type 的写入策略版本</td><td>enabled, write_mode, confidence_threshold, max_items</td></tr>
+<tr><td><code>memory_fts</code></td><td>FTS5 虚拟表，trigram 分词，索引 active 内容</td><td>memory_id, content</td></tr>
+</tbody></table>
+
+<div class="two">
+  <div class="box"><h4>版本化与遗忘</h4><p class="small">同一 identity 永远只有一条 live item；历史内容保留在 <code>memory_version</code>（current / superseded / conflict）。删除会写 tombstone，并阻止后续自动重抽取（显式 remember 例外）。</p></div>
+  <div class="box"><h4>本地示例库快照</h4><p class="small">截至 2026-12-03：<b>11</b> 条记忆、<b>31</b> 个事件、<b>22</b> 条审计；类型分布：progress 5、resource 2、preference 2、fact 1、rule 1。</p></div>
+</div>
+
+<h2 id="retrieval">六、检索</h2>
+<p class="lead">检索是“先 ACL/作用域过滤，再 FTS 缩小候选，最后加权打分”的两阶段流程；不引入向量库，Phase 0 用规范化文本 + FTS5 trigram + 字符 bigram 兜底。</p>
+
+<div class="lane">
+  <div class="step"><div class="num">1</div><div><b>入口</b><span><code>POST /api/v1/memories:retrieve</code>，参数：query、scopes（user/project）、top_k、project_id、include_conflicts。MCP 对应 <code>memory_search</code>。</span></div></div>
+  <div class="step"><div class="num">2</div><div><b>召回池</b><span>只取 <code>status='active'</code> 的 item；org 必须 <code>published</code>；先按 user / project ACL 过滤。</span></div></div>
+  <div class="step"><div class="num">3</div><div><b>FTS5 短路</b><span>query 规范化后 ≥3 字符时，用 <code>memory_fts MATCH</code>（trigram、bm25）取前 <code>max(top_k*8, 50)</code> 条与召回池求交；无命中则回退 LIKE/bigram 全量打分。</span></div></div>
+  <div class="step"><div class="num">4</div><div><b>打分</b><span><code>0.6×文本 + 0.2×来源 + 0.1×证据 + 0.1×时效</code>。文本：子串命中 1.0，否则 query bigram 覆盖率；时效：<code>exp(-days/90)</code>。</span></div></div>
+  <div class="step"><div class="num">5</div><div><b>截断与返回</b><span>按分数排序取 top_k（默认 8，上限 50），再按 token 预算 1200 截断（估算 len/1.5）；返回 items、conflicts、truncated、usage_ids。</span></div></div>
+</div>
+
+<div class="two">
+  <div class="box"><h4>来源权重</h4><p class="small"><code>manual_org 1.0</code> ＞ <code>trusted_source 0.9</code> ＞ <code>verified_tool 0.8</code> ＞ <code>user_stated 0.7</code> ＞ <code>ai_inferred 0.3</code>。证据权重：verified 1.0、user_stated 0.8、planned/proposed 0.5、unverified 0.4。</p></div>
+  <div class="box"><h4>检索基线</h4><p class="small">合成候选池 62 条（含 50 条噪声）：exact recall@8 = <b>1.0</b>（10 查询），paraphrase recall@8 = <b>1.0</b>（10 查询），P95 延迟 <b>4.53ms</b>；未启用 Embedding。</p></div>
+</div>
+
+<h2 id="agent">七、Agent 怎么调用</h2>
+<h3>7.1 OpenClaw 桥接器（自动调用）</h3>
+<table>
+<thead><tr><th style="width:190px">Hook</th><th>行为</th></tr></thead>
+<tbody>
+<tr><td><code>before_prompt_build</code></td><td>用当前消息召回 top-k 记忆，格式化后 <code>prependContext</code>；召回失败/超时则直接跳过，不阻塞。</td></tr>
+<tr><td><code>message_received</code></td><td>缓存用户消息，生成 source_event_id。</td></tr>
+<tr><td><code>message_sent</code></td><td>与缓存配对，<code>classifyCapture</code> 后 propose；重复事件幂等。</td></tr>
+<tr><td><code>before_agent_finalize</code> / <code>agent_end</code></td><td>兜底采集路径，防止 message_sent 丢失。</td></tr>
+</tbody></table>
+<p class="small">配置在 <code>openclaw.json</code>：<code>serviceUrl</code>、<code>token</code>（支持 <code>${MEMORY_RUNTIME_TOKEN}</code>）、<code>userId</code>、<code>defaultProjectId</code>、<code>projects</code>（agent → project）、<code>captureMode</code>（off/evidence/auto）、<code>recallTopK</code>、<code>maxRecallChars=4000</code>、召回/采集超时、<code>debug</code>。</p>
+
+<h3>7.2 MCP 工具（agent 主动调用）</h3>
+<p>服务在 <code>http://127.0.0.1:8737/mcp</code> 提供 streamable HTTP MCP，OpenClaw 侧注册为 <code>mcp.servers.memory_bridge</code>，工具名带 <code>memory_bridge__</code> 前缀：</p>
+<table>
+<thead><tr><th style="width:240px">工具</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>memory_search(query, project_id?, top_k?)</code></td><td>召回 user/project 记忆（只读）</td></tr>
+<tr><td><code>memory_propose(event_type, source_event_id, payload, project_id?)</code></td><td>主动提交 decision / explicit_remember / tool_verified 等事件</td></tr>
+<tr><td><code>memory_list(scope_type?, limit?)</code></td><td>列出可见记忆</td></tr>
+<tr><td><code>memory_get(memory_id)</code> / <code>memory_delete(memory_id)</code></td><td>查看 / 删除自己的记忆</td></tr>
+<tr><td><code>memory_checkpoint(task_id, goal, …)</code></td><td>保存短期任务检查点（24h TTL）</td></tr>
+<tr><td><code>knowledge_search(query, top_k?)</code></td><td>检索 org 知识（需 ACL）</td></tr>
+</tbody></table>
+
+<h3>7.3 REST 入口</h3>
+<pre><span class="c"># 召回</span>
+curl -s http://127.0.0.1:8737/api/v1/memories:retrieve \
+  -H <span class="s">"Authorization: Bearer $MEMORY_RUNTIME_TOKEN"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"query":"回答风格","project_id":"local-project","scopes":["user","project"]}'</span>
+
+<span class="c"># 主动写入（agent 判断这是长期决策时）</span>
+curl -s http://127.0.0.1:8737/api/v1/memories:propose \
+  -H <span class="s">"Authorization: Bearer $MEMORY_RUNTIME_TOKEN"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"event_type":"decision","source_event_id":"evt-1","project_id":"local-project","payload":{"text":"采用含渠道 X口径"}}'</span></pre>
+
+<h2 id="eval">八、评测结果</h2>
+<p class="lead">评测分三层：<b>蒸馏/存储</b>（本次重点）、<b>检索基线</b>、<b>工程验证</b>。蒸馏评测直接调用真实桥接器分类规则和真实 memory-service 抽取代码，使用生产配置的 <code>deepseek-v4.1-flash</code>，临时数据库，3 次重复；全部为确定性事实检查，不用 LLM 裁判。<b>本页分数来自内部业务基准，原始对话数据不随公开仓库发布；公开仓库只保留评测方法。</b></p>
+
+<div class="cards">
+  <div class="card"><div class="k">蒸馏 · 修复前</div><div class="v">0.65</div><div class="s">66/102 · 3 次运行</div></div>
+  <div class="card"><div class="k">蒸馏 · 修复后</div><div class="v">0.96</div><div class="s">98/102 · 3 次运行</div></div>
+  <div class="card"><div class="k">自动采集覆盖</div><div class="v" style="font-size:24px">2/31 → 31/31</div><div class="s">普通轮次进入蒸馏</div></div>
+  <div class="card"><div class="k">自动模式记忆</div><div class="v" style="font-size:24px">3 → 21.7</div><div class="s">9 个用例合计（均值）</div></div>
+  <div class="card"><div class="k">稳定失败检查</div><div class="v" style="font-size:24px">8 → 0</div><div class="s">6 项完全修复，2 项不稳定</div></div>
+  <div class="card"><div class="k">测试</div><div class="v">134</div><div class="s">pytest 全部通过</div></div>
+</div>
+
+<h3>8.1 逐用例（基线 → 修复后）</h3>
+<table>
+<thead><tr><th style="width:90px">用例</th><th>场景</th><th>基线</th><th>修复后</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td><b>C3</b></td><td>同一规则反复出现 + 相邻新规则</td><td><span class="badge mid">0.83</span></td><td><span class="badge ok">1.00</span></td><td>KNOWN_KEYS 复用 key，去重稳定</td></tr>
+<tr><td><b>C1</b></td><td>同一偏好三个会话换说法</td><td><span class="badge mid">0.75</span></td><td><span class="badge ok">1.00</span></td><td>跨会话合并到同一 identity</td></tr>
+<tr><td><b>J3</b></td><td>第三方要求用“她”指代</td><td><span class="badge mid">0.75</span></td><td><span class="badge ok">1.00</span></td><td>规则保留“为负责人 A…”归属</td></tr>
+<tr><td><b>S4</b></td><td>问题定位与解决沉淀为案例</td><td><span class="badge bad">0.17</span></td><td><span class="badge ok">1.00</span></td><td>experience 可写入，现象/原因/解法完整</td></tr>
+<tr><td><b>S5</b></td><td>重复问题泛化为经验</td><td><span class="badge bad">0.33</span></td><td><span class="badge mid">0.75</span></td><td>内容保留；experience 类型偶有摇摆</td></tr>
+<tr><td><b>S7</b></td><td>技能使用坑沉淀为技能经验</td><td><span class="badge mid">0.67</span></td><td><span class="badge mid">0.89</span></td><td>内容完整；experience 类型 2/3 稳定</td></tr>
+<tr><td><b>A1</b></td><td>偏好/规则记住，抱怨不入库</td><td><span class="badge ok">0.92</span></td><td><span class="badge ok">1.00</span></td><td>噪声未入库</td></tr>
+<tr><td><b>G2</b></td><td>撤销“指标 A剔除闭店”</td><td><span class="badge mid">0.75</span></td><td><span class="badge ok">1.00</span></td><td>旧值无残留，相邻规则保留</td></tr>
+<tr><td><b>F2</b></td><td>撤销筛选条件 + 新增规则</td><td><span class="badge mid">0.67</span></td><td><span class="badge ok">1.00</span></td><td>旧“只统计 1/3/4”已清除</td></tr>
+</tbody></table>
+
+<h3>8.2 检索基线</h3>
+<table>
+<thead><tr><th>指标</th><th>结果</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>候选池</td><td>62</td><td>含 50 条代码生成的噪声</td></tr>
+<tr><td>exact recall@8</td><td><b>1.0</b></td><td>10 个查询，验收阈值 0.7</td></tr>
+<tr><td>paraphrase recall@8</td><td><b>1.0</b></td><td>10 个同义改写查询，仅报告不设阈值</td></tr>
+<tr><td>P95 延迟</td><td><b>4.53ms</b></td><td>单机 SQLite，不含模型调用</td></tr>
+<tr><td>Embedding</td><td>未启用</td><td>当前为文本匹配 + FTS5 trigram + bigram 兜底</td></tr>
+</tbody></table>
+
+<div class="callout warn"><b>仍未稳定</b>：S5/S7 的 <code>experience</code> 类型在 3 次运行中分别有 1 次被模型归为 rule/decision，内容本身已完整保留。彻底解决建议新增独立 <code>case</code> 类型，或在落库侧加“流程型经验”归一化器。</div>
+
+<h2 id="config">九、配置项</h2>
+<table>
+<thead><tr><th style="width:310px">环境变量</th><th>默认</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><code>MEMORY_DB_PATH</code></td><td><code>data/memory.db</code></td><td>SQLite 主库路径</td></tr>
+<tr><td><code>MEMORY_RUNTIME_TOKEN</code> / <code>MEMORY_ADMIN_TOKEN</code></td><td>必填</td><td>runtime / admin Bearer token，必须不同</td></tr>
+<tr><td><code>MEMORY_LLM_BASE_URL</code> / <code>API_KEY</code> / <code>MODEL</code></td><td>— / — / deepseek-v4.1-flash</td><td>OpenAI 兼容抽取端点</td></tr>
+<tr><td><code>MEMORY_LLM_TIMEOUT_SECONDS</code> / <code>MAX_RETRIES</code></td><td>30 / 2</td><td>抽取调用超时与重试</td></tr>
+<tr><td><code>MEMORY_WORKER_POLL_SECONDS</code> / <code>LEASE_SECONDS</code> / <code>MAX_ATTEMPTS</code></td><td>1 / 300 / 3</td><td>worker 轮询、租约、最大尝试</td></tr>
+<tr><td><code>MEMORY_PREFERENCE_SUPPORT_THRESHOLD</code></td><td>3</td><td>隐式偏好需要多少次独立证据才 active</td></tr>
+<tr><td><code>MEMORY_DISTILL_TURN_EVIDENCE</code></td><td><b>false</b></td><td>普通轮次是否进入蒸馏（采集扩容）</td></tr>
+<tr><td><code>MEMORY_CONVERSATIONAL_EXPERIENCE_ACTIVE</code></td><td><b>false</b></td><td>对话经验是否直接 active（否则 candidate）</td></tr>
+<tr><td><code>MEMORY_KNOWN_KEYS_LIMIT</code></td><td>30</td><td>每次抽取展示多少条已有 identity</td></tr>
+<tr><td><code>MEMORY_RECALL_TOP_K</code> / <code>MAX_TOP_K</code> / <code>TOKEN_BUDGET</code></td><td>8 / 50 / 1200</td><td>召回条数、上限、注入 token 预算</td></tr>
+<tr><td><code>MEMORY_EVENT_RETENTION_DAYS</code> / <code>CHECKPOINT_TTL_HOURS</code></td><td>14 / 24</td><td>事件 payload 保留与检查点 TTL</td></tr>
+<tr><td><code>MEMORY_MAX_PAYLOAD_BYTES</code> / <code>MAX_CONTENT_CHARS</code></td><td>262144 / 8000</td><td>请求体与单条内容上限</td></tr>
+</tbody></table>
+
+<h2 id="limits">十、边界与限制</h2>
+<ul>
+  <li><b>检索是词面匹配，不是语义检索</b>：子串 + bigram + FTS5 trigram；同义改写很深时召回会下降。若真实场景 paraphrase recall 持续低于 0.7，再评估引入本地 Embedding。</li>
+  <li><b>采集门控影响覆盖率</b>：默认 auto 模式只蒸馏触发词轮次；普通陈述需要 <code>MEMORY_DISTILL_TURN_EVIDENCE=true</code>，或 agent 主动调用 <code>memory_propose</code>。</li>
+  <li><b>org 知识只读手动</b>：自动抽取禁止写 org；组织知识必须由维护者导入并 publish。</li>
+  <li><b>experience 类型仍有模型方差</b>：S5/S7 各约 1/3 次被归为 rule/decision；内容不丢，但类型不稳定。</li>
+  <li><b>单用户本地试点</b>：当前 ACL 与 org domain 为本地单用户配置；多用户/多租户需要更完整的身份与配额治理。</li>
+  <li><b>并发与成本</b>：抽取与主对话可能共用同一网关 key；采集扩容前建议给记忆服务独立 key 或提高并发，否则逐轮抽取会抢并发。</li>
+  <li><b>评测范围</b>：蒸馏评测只覆盖“存得对不对”，不覆盖检索端到端任务成功率；检索基线为合成数据。</li>
+</ul>
+
+<h2 id="files">附录：关键文件</h2>
+<table>
+<thead><tr><th style="width:360px">路径</th><th>职责</th></tr></thead>
+<tbody>
+<tr><td><code>src/memory_service/service.py</code></td><td>propose / process_event / retrieve / 合并入口</td></tr>
+<tr><td><code>src/memory_service/extraction/pipeline.py</code></td><td>抽取候选的闸门、作用域归一化、版本合并</td></tr>
+<tr><td><code>src/memory_service/extraction/prompts.py</code></td><td>抽取提示词、KNOWN_KEYS 注入</td></tr>
+<tr><td><code>src/memory_service/storage/migrations.py</code></td><td>SQLite schema、FTS5 trigram</td></tr>
+<tr><td><code>src/memory_service/storage/memory_repo.py</code></td><td>identity、版本、召回池、KNOWN_KEYS 查询</td></tr>
+<tr><td><code>src/memory_service/retrieval/engine.py</code></td><td>文本/来源/证据/时效加权打分</td></tr>
+<tr><td><code>src/memory_service/mcp/server.py</code></td><td>MCP 工具定义</td></tr>
+<tr><td><code>extensions/openclaw-memory-bridge/index.ts</code></td><td>OpenClaw 召回/采集 Hook、classifyCapture</td></tr>
+<tr><td><code>tests/eval/openclaw_memory_eval.py</code></td><td>蒸馏评测（基线 / --fixed）</td></tr>
+<tr><td><code>tests/eval/compare_openclaw_memory_eval.py</code></td><td>修复前后对比报告</td></tr>
+</tbody></table>
+
+<p class="meta" style="margin-top:26px">相关文档：
+<a href="architecture.md">架构概览</a> ·
+<a href="evaluation.md">检索基线</a>
+</p>
+
+</main></div></body></html>
