@@ -40,4 +40,4 @@ Memory Service 采用单进程架构，核心组件：
 4. 成功/失败/拒绝 → 终态；未预期异常有限退避重试，超过上限置 `failed`，不标 rejected
 
 更完整的实现说明（记忆类型、作用域、蒸馏、存储、检索、Agent 调用）见
-[openclaw-memory-architecture.html](openclaw-memory-architecture.html)。
+[memory-architecture-guide.html](memory-architecture-guide.html)。

@@ -55,7 +55,7 @@ OpenAPI docs: `http://127.0.0.1:8737/docs`
 
 The full implementation guide (memory types, scopes, distillation pipeline,
 storage schema, retrieval scoring, agent integration, evaluation) is in
-[docs/openclaw-memory-architecture.html](docs/openclaw-memory-architecture.html).
+[docs/memory-architecture-guide.html](docs/memory-architecture-guide.html).
 A shorter markdown overview is in [docs/architecture.md](docs/architecture.md).
 
 ```text
