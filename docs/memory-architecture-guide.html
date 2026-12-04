@@ -97,7 +97,7 @@ pre .c{color:#8aa0b6}pre .k{color:#7cc4ff}pre .s{color:#b8e0a8}
 </div>
 
 <h2 id="arch">一、总体架构</h2>
-<p class="lead">记忆模块是 OpenClaw 的一个<b>旁路服务</b>：它不接管对话，只在每轮对话前后读写长期记忆。服务本身是独立 Python 进程（FastAPI + SQLite），通过 REST 和 MCP 两种入口被 OpenClaw 调用。</p>
+<p class="lead">记忆服务是一个<b>独立的通用 AI 记忆服务</b>：它不接管对话，只在每轮对话前后读写长期记忆。服务本身是独立 Python 进程（FastAPI + SQLite），对外提供 REST 和 MCP 两种入口；任何 Agent 客户端都可以接入，OpenClaw 是其中的一个接入方——通过薄适配器（memory-bridge 插件）调用本服务。</p>
 
 <div class="flow">
   <div class="node"><b>OpenClaw 会话</b><span>用户消息 / 助手回复<br>Gateway 主循环</span></div>
@@ -130,7 +130,7 @@ pre .c{color:#8aa0b6}pre .k{color:#7cc4ff}pre .s{color:#b8e0a8}
   </div>
 </div>
 
-<div class="callout"><b>关键设计</b>：采集是<b>旁路、异步、fail-open</b> 的——记忆服务挂了或超时，OpenClaw 主回复不受影响；召回超时默认 2s，采集超时默认 5s，服务端 worker 独立重试。</div>
+<div class="callout"><b>关键设计</b>：采集链路<b>异步、fail-open</b>——记忆服务不可用或超时时，客户端（如 OpenClaw）的主回复不受影响；召回超时默认 2s，采集超时默认 5s，服务端 worker 独立重试。记忆服务自身宕机不会拖垮任何接入方。</div>
 
 <h2 id="types">二、记忆类型（7 种）</h2>
 <p>类型不是自由文本，而是决定 <b>identity key（去重/版本的主键）</b>、<b>作用域</b> 与 <b>生命周期</b> 的结构化标签。每类使用固定 identity 字段，缺字段会被拒绝。</p>
