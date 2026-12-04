@@ -63,9 +63,11 @@ def rule_candidate(content="项目 A 使用 SQLite", quote="项目 A 使用 SQLi
     }
 
 
-def propose_and_process(service, context, event_type, source_event_id, text, candidates):
+def propose_and_process(service, context, event_type, source_event_id, text, candidates,
+                        occurred_at=None):
     result = service.propose(
-        context, event_type, source_event_id, {"text": text, "_fixture_candidates": candidates}
+        context, event_type, source_event_id, {"text": text, "_fixture_candidates": candidates},
+        occurred_at,
     )
     assert result["status"] in {"pending", "succeeded"}
     if result["status"] == "pending":
@@ -104,11 +106,13 @@ def test_project_rule_is_isolated_between_projects(tmp_path):
 def test_correction_creates_new_version(tmp_path):
     service, _ = make_service(tmp_path)
     propose_and_process(
-        service, ctx(), "explicit_remember", "evt-3", "以后回答先给结论", [pref_candidate()]
+        service, ctx(), "explicit_remember", "evt-3", "以后回答先给结论", [pref_candidate()],
+        occurred_at=datetime(2026, 1, 1, 8, 0, 0, tzinfo=timezone.utc),
     )
     corrected = pref_candidate(content="回答先给理由", quote="以后回答先给理由")
     propose_and_process(
-        service, ctx(), "correction", "evt-4", "以后回答先给理由", [corrected]
+        service, ctx(), "correction", "evt-4", "以后回答先给理由", [corrected],
+        occurred_at=datetime(2026, 1, 1, 9, 0, 0, tzinfo=timezone.utc),
     )
     result = service.retrieve(ctx(), "回答", ["user"], 8)
     assert result["items"][0]["content"] == "回答先给理由"
