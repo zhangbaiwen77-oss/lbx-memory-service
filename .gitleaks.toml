@@ -1,0 +1,14 @@
+# Gitleaks configuration: extends the default rules with allowlists for
+# synthetic fixture values used by the secret-scanning tests. These strings
+# are deliberately fake (they exist so tests can assert that the service
+# rejects secrets); none of them is a real credential.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "synthetic secret fixtures used by security tests"
+regexes = [
+  '''sk-abcdef1234567890''',
+  '''change-me-runtime''',
+  '''change-me-admin''',
+]

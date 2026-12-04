@@ -1,5 +1,7 @@
 """Regression tests for extraction gates (final-review findings C1, I3, I5)."""
 
+from datetime import datetime, timezone
+
 from memory_service.config import Settings
 from memory_service.core.time import utcnow_iso
 from memory_service.service import MemoryService, RequestContext
@@ -69,9 +71,11 @@ def exp_candidate(evidence_status="verified"):
     }
 
 
-def propose_and_process(service, context, event_type, source_event_id, text, candidates):
+def propose_and_process(service, context, event_type, source_event_id, text, candidates,
+                        occurred_at=None):
     result = service.propose(
-        context, event_type, source_event_id, {"text": text, "_fixture_candidates": candidates}
+        context, event_type, source_event_id, {"text": text, "_fixture_candidates": candidates},
+        occurred_at,
     )
     assert result["status"] in {"pending", "succeeded"}
     if result["status"] == "pending":
@@ -146,10 +150,13 @@ def test_low_confidence_new_version_stays_candidate(tmp_path):
     """I3: a NEW_VERSION below the confidence gate must not become active."""
     service, _ = make_service(tmp_path)
     project_ctx = ctx(project_id="proj-a")
+    t1 = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 1, 1, 13, 0, 0, tzinfo=timezone.utc)
     # First implicit event creates a candidate preference.
     propose_and_process(
         service, project_ctx, "phase_completed", "evt-i3-1",
         "项目讨论中用户偏好先给结论", [pref_candidate(quote="用户偏好先给结论")],
+        occurred_at=t1,
     )
     assert pref_item_status(service) == ["candidate"]
     # Second implicit event with different content and low confidence:
@@ -158,6 +165,7 @@ def test_low_confidence_new_version_stays_candidate(tmp_path):
         service, project_ctx, "phase_completed", "evt-i3-2",
         "项目讨论中用户偏好先给理由",
         [pref_candidate(content="回答先给理由", quote="用户偏好先给理由", confidence=0.3)],
+        occurred_at=t2,
     )
     assert pref_item_status(service) == ["candidate"]
     assert service.retrieve(ctx(), "先给理由", ["user"], 8)["items"] == []
@@ -174,11 +182,13 @@ def test_explicit_high_confidence_correction_activates_new_version(tmp_path):
     propose_and_process(
         service, ctx(), "explicit_remember", "evt-i3-3",
         "以后回答先给结论", [pref_candidate()],
+        occurred_at=datetime(2026, 1, 1, 8, 0, 0, tzinfo=timezone.utc),
     )
     propose_and_process(
         service, ctx(), "correction", "evt-i3-4",
         "以后回答先给理由",
         [pref_candidate(content="回答先给理由", quote="以后回答先给理由")],
+        occurred_at=datetime(2026, 1, 1, 9, 0, 0, tzinfo=timezone.utc),
     )
     items = service.retrieve(ctx(), "回答", ["user"], 8)["items"]
     assert [item["content"] for item in items] == ["回答先给理由"]

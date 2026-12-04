@@ -25,6 +25,7 @@ import html
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -319,9 +320,24 @@ def drain(worker: Worker, db: Database, timeout: float = 600.0) -> None:
         time.sleep(1.0)
 
 
+def persist_eval_db(source_path: Path, destination: Path) -> None:
+    """Copy the scenario DB while preserving committed WAL content."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        destination.unlink()
+    source = sqlite3.connect(source_path)
+    target = sqlite3.connect(destination)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+
+
 def run_scenario(scenario: dict, mode: str, llm_env: dict, model: str,
-                 fixed: bool = False) -> dict:
+                 fixed: bool = False, keep_db_dir: Path | None = None) -> dict:
     started = time.time()
+    db_path: Path | None = None
     with tempfile.TemporaryDirectory(prefix=f"oc-eval-{scenario['id']}-") as tmp_dir:
         tmp = Path(tmp_dir)
         settings, db, service = make_service(tmp, llm_env, model, fixed=fixed)
@@ -386,6 +402,11 @@ def run_scenario(scenario: dict, mode: str, llm_env: dict, model: str,
                 "SELECT event_type, reason, details FROM memory_audit ORDER BY created_at"
             ).fetchall()]
         db.close()
+        if keep_db_dir is not None:
+            db_path = keep_db_dir / (
+                f"{scenario['id']}-{mode}{'-fixed' if fixed else ''}.db"
+            )
+            persist_eval_db(tmp / "memory.db", db_path)
 
     checks = evaluate(scenario["checks"], memories)
     passed = sum(1 for check in checks if check["passed"])
@@ -406,6 +427,7 @@ def run_scenario(scenario: dict, mode: str, llm_env: dict, model: str,
         "audit": audit,
         "captured_candidates": captured,
         "elapsed_seconds": round(time.time() - started, 1),
+        "db_path": str(db_path) if db_path is not None else None,
     }
 
 
@@ -748,6 +770,16 @@ def main() -> int:
         action="store_true",
         help="enable the capture/experience fixes (turn_evidence distillation + conversational experience)",
     )
+    parser.add_argument(
+        "--keep-db",
+        action="store_true",
+        help="persist each scenario SQLite DB so it can be served with serve_eval_db.py",
+    )
+    parser.add_argument(
+        "--db-dir",
+        default=None,
+        help="directory for persisted eval DBs (default: <out-dir>/eval-dbs)",
+    )
     args = parser.parse_args()
 
     llm_env = load_llm_env()
@@ -758,12 +790,22 @@ def main() -> int:
         return 2
     model = llm_env["MEMORY_LLM_MODEL"]
 
+    out_dir = Path(args.out_dir)
+    db_dir = Path(args.db_dir) if args.db_dir else out_dir / "eval-dbs"
+    if args.keep_db:
+        db_dir.mkdir(parents=True, exist_ok=True)
+    keep_db_dir = db_dir if args.keep_db else None
+
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
     auto_results = []
     session_results = []
     for scenario in SCENARIOS:
         print(f"[auto]    {scenario['id']} ...", flush=True)
-        auto = run_scenario(scenario, "auto", llm_env, model, fixed=args.fixed)
+        auto = run_scenario(
+            scenario, "auto", llm_env, model, fixed=args.fixed, keep_db_dir=keep_db_dir
+        )
+        if auto.get("db_path"):
+            print(f"  kept DB: {auto['db_path']}", flush=True)
         turns = sum(len(s) for s in scenario["sessions"])
         auto_results.append({
             "id": scenario["id"],
@@ -775,9 +817,13 @@ def main() -> int:
             "events": auto["events"],
         })
         print(f"[session] {scenario['id']} ...", flush=True)
-        session_results.append(run_scenario(scenario, "session", llm_env, model, fixed=args.fixed))
+        session = run_scenario(
+            scenario, "session", llm_env, model, fixed=args.fixed, keep_db_dir=keep_db_dir
+        )
+        if session.get("db_path"):
+            print(f"  kept DB: {session['db_path']}", flush=True)
+        session_results.append(session)
 
-    out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     prefix = "openclaw-memory-eval-fixed" if args.fixed else "openclaw-memory-eval"
     json_path = out_dir / f"{prefix}-{run_id}.json"
@@ -789,6 +835,7 @@ def main() -> int:
         "model": model,
         "prompt_version": "extract-v3",
         "fixed": args.fixed,
+        "db_dir": str(db_dir) if args.keep_db else None,
         "auto": auto_results,
         "session": session_results,
         "json_path": str(json_path),

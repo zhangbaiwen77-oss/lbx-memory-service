@@ -14,11 +14,11 @@ class Worker(threading.Thread):
         super().__init__(daemon=True)
         self.service = service
         self.settings = settings
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._last_cleanup = 0.0
 
     def run(self) -> None:
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 self.process_once()
                 if time.time() - self._last_cleanup >= self.settings.cleanup_interval_seconds:
@@ -26,7 +26,7 @@ class Worker(threading.Thread):
                     self._last_cleanup = time.time()
             except Exception:
                 logger.exception("worker iteration failed")
-            self._stop.wait(self.settings.worker_poll_seconds)
+            self._stop_event.wait(self.settings.worker_poll_seconds)
 
     def process_once(self) -> bool:
         now = utcnow_iso()
@@ -65,4 +65,4 @@ class Worker(threading.Thread):
             checkpoint_repo.delete_expired(conn, now)
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()

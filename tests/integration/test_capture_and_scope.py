@@ -1,5 +1,7 @@
 """Regression tests for the capture-expansion and scope-normalization fixes."""
 
+from datetime import datetime, timezone
+
 from memory_service.config import Settings
 from memory_service.core.time import utcnow_iso
 from memory_service.service import MemoryService, RequestContext
@@ -154,12 +156,14 @@ def test_known_keys_are_shown_and_reused_for_merge(tmp_path):
     r1 = service.propose(
         ctx(), "explicit_remember", "evt-known-1",
         {"text": "以后回答先给结论", "_fixture_candidates": [first]},
+        datetime(2026, 1, 1, 10, 0, 0, tzinfo=timezone.utc),
     )
     process(service, r1["event_id"])
 
     r2 = service.propose(
         ctx(), "explicit_remember", "evt-known-2",
         {"text": "以后回答先给理由", "_fixture_candidates": [second]},
+        datetime(2026, 1, 1, 11, 0, 0, tzinfo=timezone.utc),
     )
     process(service, r2["event_id"])
     second_prompt = llm.prompts[-1]
